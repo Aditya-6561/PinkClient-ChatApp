@@ -5,7 +5,7 @@ import cors from "cors";
 import { fileURLToPath } from "node:url";
 import { app, server } from "./lib/socket.js";
 import { prod, origin, allowedOrigin } from "./lib/utils.js";
-import { connectDB } from "./lib/db.js";
+import { connectDB, databaseReady } from "./lib/db.js";
 import auth from "./routes/auth.route.js";
 import messages from "./routes/message.route.js";
 
@@ -21,7 +21,10 @@ app.use("/api", (req, res, next) => {
   next();
 });
 app.use(express.json({ limit: "3mb" }), cookieParser());
-app.get("/api/health", (req, res) => res.json({ status: "ok" }));
+app.get("/api/health", (req, res) => {
+  if (!databaseReady()) return res.status(503).json({ status: "unavailable" });
+  res.json({ status: "ok" });
+});
 app.use("/api/auth", auth);
 app.use("/api/messages", messages);
 app.use("/api", (req, res) => res.status(404).json({ message: "Unknown endpoint." }));

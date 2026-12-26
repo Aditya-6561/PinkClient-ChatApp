@@ -4,7 +4,9 @@ import { randomUUID } from "node:crypto";
 import cloudinary from "./cloudinary.js";
 
 export const prod = process.env.NODE_ENV === "production";
-export const origin = process.env.CLIENT_ORIGIN || (prod ? false : "http://localhost:5173");
+export const origin =
+  process.env.CLIENT_ORIGIN ||
+  (prod ? process.env.RENDER_EXTERNAL_URL || false : "http://localhost:5173");
 export const allowedOrigin = (value, host) =>
   !value || value === origin || (prod && value === "https://" + host);
 

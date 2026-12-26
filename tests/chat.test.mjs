@@ -24,6 +24,8 @@ test("PinkClient end-to-end with MongoDB and authenticated sockets", { timeout: 
       JWT_SECRET: randomBytes(32).toString("hex"),
       User_nodemailer: "",
       Pass_nodemailer: "",
+      BREVO_API_KEY: "",
+      BREVO_SENDER_EMAIL: "",
     },
   });
   const clients = [];

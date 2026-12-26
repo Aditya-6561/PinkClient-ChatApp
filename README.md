@@ -79,16 +79,31 @@ npm run build --prefix frontend
 
 The [integration test](tests/chat.test.mjs) starts an isolated API with a temporary database on local MongoDB and removes the test database afterward. It exercises three accounts, code verification and replay, socket authentication, receipts, replies, reactions, access restrictions, logout and offline history. Use `TEST_MONGO_PORT` for a different local MongoDB port.
 
-## Hosting and optional services
+## Deploy to Render
+
+[Deploy PinkClient to Render](https://render.com/deploy?repo=https://github.com/Aditya-6561/PinkClient-ChatApp)
+
+The [Blueprint](render.yaml) runs Express, the React build and Socket.IO together on one free web service in Singapore. Render generates the session secret and provides the public URL and port. The six private settings go into Render's form. Keep them out of Git and screenshots.
+
+1. Create a [free MongoDB Atlas cluster](https://www.mongodb.com/docs/atlas/tutorial/deploy-free-tier-cluster/) or use an existing cluster. Use a dedicated database user with read/write access to `pinkclient`. In **Connect → Drivers**, copy the Node.js connection string. Fill in the database credentials, URL-encode reserved characters in the password and set the database path to `/pinkclient` before any query string. Use this as `MONGODB_URI`. Local accounts and messages stay on your laptop.
+2. In Brevo, [verify a sender](https://help.brevo.com/hc/en-us/articles/208836149-Create-a-new-sender-From-name-and-From-email) and [create an API key](https://help.brevo.com/hc/en-us/articles/209467485-Create-and-manage-your-API-keys). Use that email for `BREVO_SENDER_EMAIL` and the API key for `BREVO_API_KEY`. The [free Render service restricts SMTP](https://render.com/docs/outbound-connections), so the app sends codes over HTTPS. Check that the account can send transactional mail.
+3. Open the deployment link above and enter those three values along with the three Cloudinary settings from your working backend. Review the free plan and start the deployment. Leave `PORT` and `CLIENT_ORIGIN` unset on Render.
+4. Once the service appears, open **Connect → Outbound** in Render. Add the service's [outbound IP ranges](https://render.com/docs/outbound-ip-addresses) to the Atlas project's [IP access list](https://www.mongodb.com/docs/atlas/security/ip-access-list/). If the first deployment timed out before the ranges took effect, retry the deployment.
+5. Visit `/api/health` on the assigned HTTPS URL. Expect `{"status":"ok"}`. Register two test accounts with real inboxes, confirm delivery of both codes, exchange a message and a photo, then reload to check history.
+
+The free service [sleeps when idle](https://render.com/docs/free). The first load after a pause may take about a minute. Automatic deploys are off. Use **Manual Deploy** to publish a new commit.
+
+## Other hosting environments
 
 Run `npm run build` and `npm start` from the repository root. In production, Express serves the built client and API on the same origin. Use HTTPS with WebSocket support. Check `/api/health` after startup.
 
 | Setting | Purpose |
 | --- | --- |
 | `NODE_ENV=production`, `MONGODB_URI`, `JWT_SECRET` | Enable secure cookies and connect the service to a persistent database. Use a private signing secret. |
-| `CLIENT_ORIGIN` | Set the exact HTTPS URL of the app without a trailing slash. Remove the local development value. |
+| `CLIENT_ORIGIN` | Set the exact HTTPS URL of the app without a trailing slash. On Render the hosted URL is detected automatically. |
 | `TRUST_PROXY_HOPS` | Set only if the reverse proxy chain is known, so rate limits use the correct client address. |
-| `User_nodemailer`, `Pass_nodemailer`, `MAIL_user` | Use a Gmail sender and app password for production signup. The optional sender address defaults to the Gmail account. Development terminal codes are disabled in production. |
+| `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` | Send signup codes via the Brevo HTTPS API. Both values are required when this option is selected. |
+| `User_nodemailer`, `Pass_nodemailer`, `MAIL_user` | Alternative for hosts that allow SMTP. Leave the Brevo settings empty to use a Gmail sender and app password. Development terminal codes are disabled in production. |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Enable real profile photos and attachments. JPG, PNG and WebP files up to 2 MB are supported. |
 
 ### Current limits
