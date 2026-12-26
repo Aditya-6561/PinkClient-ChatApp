@@ -1,56 +1,50 @@
-import {Navbar} from "./components/Navbar.jsx";
-import { Route,Routes,Navigate } from "react-router-dom";
-import {HomePage} from "./pages/HomePage.jsx";
-import {SignUpPage} from "./pages/SignUpPage.jsx";
-import {LoginPage} from "./pages/LoginPage.jsx";
-import {SettingsPage} from "./pages/SettingsPage.jsx";
-import {ProfilePage} from "./pages/ProfilePage.jsx";
-import { useAuthStore } from "./store/useAuthStore.js";
-import { useThemeStore } from "./store/useThemeStore.js";
 import { useEffect } from "react";
-import {Loader} from "lucide-react";
-import {Toaster} from "react-hot-toast";
-// toast are used for notification like appearances
+import { Route, Routes, Navigate } from "react-router-dom";
+import { Toaster } from "react-hot-toast";
+import { useAuthStore } from "./store/useAuthStore";
+import { useThemeStore } from "./store/useThemeStore";
+import { HomePage } from "./pages/HomePage";
+import { Account } from "./pages/Account";
+import { Logo } from "./components/shared";
+import { visitor } from "./lib/demo";
 
-export const App = () => {
-
-  const {authUser,checkAuth,isCheckingAuth,onlineUsers} = useAuthStore();
-  const {theme} = useThemeStore();
-
-  console.log(onlineUsers);
-
-  useEffect(()=>{
-    checkAuth()
-  },[checkAuth]);
-
-  //setting theme to index.html using setAttribute
+export function App() {
+  const { check, user, checking } = useAuthStore();
+  const { theme } = useThemeStore();
   useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
+    check();
+  }, [check]);
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
   }, [theme]);
-  
-  if(isCheckingAuth && !authUser) return (
-    <div className="flex items-center justify-center h-screen">
-      <Loader className="size-9 animate-spin"/>
-    </div>
-  )
-
+  if (checking)
+    return (
+      <main className="splash">
+        <Logo />
+      </main>
+    );
   return (
-    <div data-theme= {theme}>
-
-    <Navbar/>
-
-    <Routes>
-      <Route path="/" element={ authUser ? <HomePage/> : <Navigate to="/login" /> }/>
-      {/* if the user is not authenticated there is no way they can see the home page and if they are there is no they want to see signup and login pages so this is navigation in these three ensures that */}
-      <Route path="/signup" element={ !authUser ? <SignUpPage/> : <Navigate to = "/" /> }/>
-      <Route path="/login" element={ !authUser ? <LoginPage/> : <Navigate to = "/" />}/>
-      <Route path="/settings" element={<SettingsPage/>}/>
-      <Route path="/profile" element={authUser? <ProfilePage/>: <Navigate to = "/login"/>}/>
-    </Routes>
-
-    <Toaster/>
-
-    </div>
-    
-  )
+    <>
+      <Routes>
+        {["/", "/settings", "/profile"].map((path) => (
+          <Route
+            key={path}
+            path={path}
+            element={<HomePage key={user?._id || "demo"} me={user || visitor} />}
+          />
+        ))}
+        {["login", "signup"].map((route) => (
+          <Route
+            key={route}
+            path={"/" + route}
+            element={
+              user ? <Navigate to="/" replace /> : <Account key={route} signup={route === "signup"} />
+            }
+          />
+        ))}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+      <Toaster position="top-center" toastOptions={{ duration: 3200, style: { fontSize: 14 } }} />
+    </>
+  );
 }

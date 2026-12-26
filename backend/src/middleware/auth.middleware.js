@@ -1,36 +1,20 @@
 import jwt from "jsonwebtoken";
 import User from "../models/user.model.js";
+import { handler, fail } from "../lib/utils.js";
 
-//this middleware helps to ensure if the user is authenticated or not 
-export const protectRoute = async (req,res,next) => {
-    try{
-        const token = req.cookies.jwt_token;
-        if(!token){
-            return res.status(401).json({message:"Unauthourized : No token provided"});
-        }   
-
-        //first verification of token 
-        const tokenVerification = jwt.verify(token,process.env.JWT_SECRET);
-
-        if(!tokenVerification){
-            return res.status(401).json({message:"Unauthourized user."});
-        }
-
-        
-        //if the token is verified then we check their data in my database.
-        const user = await User.findById(tokenVerification.id).select("-password");
-
-        if(!user){
-            return res.status(401).json({message:"User not found."});
-        }
-
-        req.user = user;
-
-        next();
-
-    }
-    catch(error){
-        res.status(500).json({message:"Internal server error."});
-        console.log("error in protectRoute middleware",error.message);
-    }
-};
+export async function authenticate(token) {
+  let claims;
+  try {
+    claims = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ["HS256"] });
+  } catch {
+    fail(401, "Sign in to continue.");
+  }
+  if (!claims.id || !claims.exp || !claims.jti) fail(401, "Please sign in again.");
+  const user = await User.findById(claims.id).select("-password");
+  if (!user) fail(401, "Account unavailable.");
+  return { user, claims };
+}
+export const protectRoute = handler(async (req, res, next) => {
+  Object.assign(req, await authenticate(req.cookies.jwt_token));
+  next();
+});

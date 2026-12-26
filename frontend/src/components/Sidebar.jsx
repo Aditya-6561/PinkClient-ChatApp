@@ -1,84 +1,239 @@
-import { useEffect } from "react";
 import { useState } from "react";
-import {useChatStore} from "../store/useChatStore.js";
-import {useAuthStore} from "../store/useAuthStore.js"
-import {SidebarSkeleton} from "./skeletons/SidebarSkeleton.jsx";
-import { Users } from "lucide-react";
-
-export const Sidebar = () => {
-  const { getUsers, users, selectedUser, setSelectedUser, isUsersLoading } = useChatStore();
-
-  const { onlineUsers } = useAuthStore();
-  const [showOnlineOnly, setShowOnlineOnly] = useState(false);
-
-  useEffect(() => {
-    getUsers();
-  }, [getUsers]);
-
-  const filteredUsers = showOnlineOnly? users.filter((user) => onlineUsers.includes(user._id)) : users;
-
-  if (isUsersLoading) return <SidebarSkeleton />;
-
+import { Link } from "react-router-dom";
+import {
+  ArrowRight,
+  Bookmark,
+  Check,
+  ChevronRight,
+  LogOut,
+  MessageCircle,
+  Moon,
+  Pin,
+  Search,
+  Settings2,
+  SquarePen,
+  Sun,
+  Users,
+  X,
+} from "lucide-react";
+import { useChatStore } from "../store/useChatStore";
+import { useThemeStore } from "../store/useThemeStore";
+import { day, preview, time } from "../lib/format";
+import { Button, Avatar, Logo, Status } from "./shared";
+export function Rail({ me, mode, setMode, dialog }) {
+  const { theme, setTheme } = useThemeStore();
+  const dark = [
+    "dark",
+    "night",
+    "dracula",
+    "coffee",
+    "black",
+    "business",
+    "dim",
+    "forest",
+    "synthwave",
+    "luxury",
+    "sunset",
+    "halloween",
+  ].includes(theme);
+  const demo = me._id === "demo";
   return (
-    <aside className="h-full w-20 lg:w-72 border-r border-base-300 flex flex-col transition-all duration-200">
-      <div className="border-b border-base-300 w-full p-5">
-        <div className="flex items-center gap-2">
-          <Users className="size-6" />
-          <span className="font-medium hidden lg:block">Contacts</span>
-        </div>
-        {/* online filter toggle */}
-        <div className="mt-3 hidden lg:flex items-center gap-2">
-          <label className="cursor-pointer flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={showOnlineOnly}
-              onChange={(e) => setShowOnlineOnly(e.target.checked)}
-              className="checkbox checkbox-sm"
-            />
-            <span className="text-sm">Show online only</span>
-          </label>
-        </div>
-      </div>
+    <nav className="rail" aria-label="Main navigation">
+      <button className="railLogo" onClick={() => setMode("Chats")} aria-label="PinkClient home">
+        <Logo />
+      </button>
+      {[
+        [MessageCircle, "Chats"],
+        [Users, "Contacts"],
+        [Bookmark, "Saved"],
+      ].map(([Icon, name]) => (
+        <Button
+          key={name}
+          label={name}
+          className={mode === name ? "current" : ""}
+          onClick={() => setMode(name)}
+        >
+          <Icon />
+        </Button>
+      ))}
+      <div className="railSpace" />
+      <Button
+        label={dark ? "Light mode" : "Dark mode"}
+        onClick={() => setTheme(dark ? "pinkclient" : "night")}
+      >
+        {dark ? <Sun /> : <Moon />}
+      </Button>
+      <Button label="Settings" onClick={() => dialog("settings")}>
+        <Settings2 />
+      </Button>
+      {!demo && (
+        <Button label="Sign out" onClick={() => dialog("logout")}>
+          <LogOut />
+        </Button>
+      )}
+      <button
+        className="profileBtn"
+        title="Profile"
+        aria-label="Profile"
+        onClick={() => dialog("profile")}
+      >
+        <Avatar user={me} size={38} />
+      </button>
+    </nav>
+  );
+}
 
-      <div className="overflow-y-auto w-full py-3">
-        {filteredUsers.map((user) => (
-          <button
-            key={user._id}
-            onClick={() => setSelectedUser(user)}
-            className={`
-              w-full p-3 flex items-center gap-3
-              hover:bg-base-300 transition-colors
-              ${selectedUser?._id === user._id ? "bg-base-300 ring-1 ring-base-300" : ""}
-            `}
-          >
-            <div className="relative mx-auto lg:mx-0">
-              <img
-                src={user.profilePic || "/avatar.png"}
-                alt={user.name}
-                className="size-12 object-cover rounded-full"
-              />
-              {onlineUsers.includes(user._id) && (
-                <span
-                  className="absolute bottom-0 right-0 size-3 bg-green-500 
-                  rounded-full ring-2 ring-zinc-900"
-                />
-              )}
-            </div>
-
-            {/* User info - only visible on larger screens */}
-            <div className="hidden lg:block text-left min-w-0">
-              <div className="font-medium truncate">{user.fullName}</div>
-              <div className="text-sm text-zinc-400">
-                {onlineUsers.includes(user._id) ? "Online" : "Offline"}
-              </div>
-            </div>
-          </button>
-        ))}
-
-        {filteredUsers.length === 0 && (
-          <div className="text-center text-zinc-500 py-4">No online users</div>
+export function Sidebar({ mode, pins, saved, dialog, select, goTo }) {
+  const { users, active, typing, me, loading, refresh, problem, connected } = useChatStore();
+  const [term, search] = useState("");
+  const [filter, filterBy] = useState("All");
+  const q = term.trim().toLowerCase();
+  const matches = (u) => [u.fullName, u.email].some((v) => v.toLowerCase().includes(q));
+  const rows = users
+    .filter(
+      (u) =>
+        matches(u) &&
+        (mode !== "Chats" || filter === "All" || (filter === "Unread" ? u.unread : u.online)),
+    )
+    .sort((a, b) =>
+      mode === "Contacts"
+        ? a.fullName.localeCompare(b.fullName)
+        : Number(pins.includes(b._id)) - Number(pins.includes(a._id)) ||
+          (b.latest?.createdAt || "").localeCompare(a.latest?.createdAt || ""),
+    );
+  const savedRows = saved.filter(
+    (m) => m.text.toLowerCase().includes(q) || m.name.toLowerCase().includes(q),
+  );
+  const chats = mode === "Chats";
+  const count = users.filter((u) => u.unread).length;
+  return (
+    <aside className="inbox">
+      <header className="between">
+        <h1>{chats ? "PinkClient" : mode}</h1>
+        <Button label="New chat" className="composeNew" onClick={() => dialog("new")}>
+          <SquarePen />
+        </Button>
+      </header>
+      <div className="filterBar">
+        <label className="search">
+          <Search />
+          <input
+            type="search"
+            placeholder={
+              mode === "Saved" ? "Search saved messages" : chats ? "Search chats" : "Search contacts"
+            }
+            value={term}
+            onChange={(e) => search(e.target.value)}
+          />
+          {term && (
+            <Button label="Clear search" onClick={() => search("")}>
+              <X />
+            </Button>
+          )}
+        </label>
+        {chats && (
+          <div className="filters">
+            {["All", "Unread", "Online"].map((name) => (
+              <button key={name} aria-pressed={filter === name} onClick={() => filterBy(name)}>
+                {name === "All" ? "All chats" : name}
+                {name === "Unread" && count > 0 && <span>{count}</span>}
+              </button>
+            ))}
+          </div>
         )}
       </div>
+      {problem && (
+        <button className="error" onClick={refresh}>
+          {problem} · Retry
+        </button>
+      )}
+      {!connected && me && me !== "demo" && (
+        <small className="offline">Reconnecting to live chat…</small>
+      )}
+      <div className="people scroll">
+        {mode === "Saved" ? (
+          savedRows.length ? (
+            savedRows.map((m) => (
+              <button className="contact savedRow" key={m.id} onClick={() => goTo(m)}>
+                <Bookmark size={19} />
+                <span className="clip">
+                  <b>{m.name}</b>
+                  <span className="snippet">{m.text}</span>
+                </span>
+                <ChevronRight size={16} />
+              </button>
+            ))
+          ) : (
+            <div className="emptyList">{q ? "No matches" : "Bookmark a message to find it here."}</div>
+          )
+        ) : loading ? (
+          <div className="emptyList">Loading conversations…</div>
+        ) : rows.length === 0 ? (
+          <div className="emptyList">
+            {q
+              ? "No matches"
+              : filter === "Unread"
+                ? "All caught up"
+                : filter === "Online"
+                  ? "Nobody online right now"
+                  : "No contacts yet"}
+            {!users.length && (
+              <button className="linkBtn" onClick={() => dialog("new")}>
+                Add a contact
+              </button>
+            )}
+          </div>
+        ) : (
+          rows.map((u) => {
+            const msg = u.latest;
+            const stamp = msg && day(msg.createdAt);
+            return (
+              <button
+                key={u._id}
+                className={"contact " + (u._id === active ? "active" : "") + (u.unread ? " unread" : "")}
+                onClick={() => select(u._id)}
+              >
+                <Avatar user={u} show size={48} />
+                <span className="clip">
+                  <span className="between rowName">
+                    <b>{u.fullName}</b>
+                    {chats && msg && (
+                      <time>
+                        {stamp === "Today"
+                          ? time(msg.createdAt)
+                          : stamp === "Yesterday"
+                            ? stamp
+                            : stamp.split(",")[0]}
+                      </time>
+                    )}
+                  </span>
+                  <span className="between rowSnippet">
+                    {chats && msg?.senderId === me && !msg.deletedAt && <Status msg={msg} />}
+                    <span className={"snippet " + (typing[u._id] ? "onlineText" : "")}>
+                      {!chats ? u.email : typing[u._id] ? "Typing…" : preview(msg)}
+                    </span>
+                    {chats &&
+                      (u.unread > 0 ? (
+                        <span className="count">{u.unread}</span>
+                      ) : pins.includes(u._id) ? (
+                        <Pin className="pinIcon" size={14} fill="currentColor" />
+                      ) : null)}
+                  </span>
+                </span>
+                {!chats && (active === u._id ? <Check size={16} /> : <ChevronRight size={16} />)}
+              </button>
+            );
+          })
+        )}
+      </div>
+      {me === "demo" && (
+        <div className="demoFoot between">
+          <span>Demo mode</span>
+          <Link to="/login">
+            Sign in <ArrowRight size={15} />
+          </Link>
+        </div>
+      )}
     </aside>
   );
-};
+}
